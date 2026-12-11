@@ -3,7 +3,8 @@ name: Build WASM and Deploy to Netlify
 on:
   workflow_dispatch:
   push:
-    branches: [ "main", "master" ]
+    # The branch that is live on the site
+    branches: [ "wasm-port-v8" ]
 
 jobs:
   build-and-deploy:
