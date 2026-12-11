@@ -288,6 +288,10 @@ include(qmarkdowntextedit/qmarkdowntextedit.pri)
 include(maddy/maddy.pri)
 include(minimp3/minimp3.pri)
 
+wasm {
+    include(wasm/wasm.pri)
+}
+
 RESOURCES += res.qrc \
     res_custom_module.qrc \
     res_lisp.qrc \

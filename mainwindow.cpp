@@ -27,6 +27,9 @@
 #include <QInputDialog>
 #include <QFileDialog>
 #include <QProcess>
+#ifdef Q_OS_WASM
+#include "wasm/wasmplatform.h"
+#endif
 #include <QListWidgetItem>
 #include <cmath>
 #include <QEventLoop>
@@ -1646,18 +1649,26 @@ void MainWindow::on_actionExit_triggered()
 #ifndef Q_OS_IOS
 void MainWindow::on_actionLaunchBoardConfigurator_triggered()
 {
+#ifdef Q_OS_WASM
+    wasmRestartWithUi("board");
+#else
     QString program = qApp->arguments()[0];
     QStringList params = QStringList() << "--useBoardSetupWindow" ;
     qApp->quit();
     QProcess::startDetached(program, params);
+#endif
 }
 
 void MainWindow::on_actionLaunchMobileTool_triggered()
 {
+#ifdef Q_OS_WASM
+    wasmRestartWithUi("mobile");
+#else
     QString program = qApp->arguments()[0];
     QStringList params = QStringList() << "--useMobileUi" ;
     qApp->quit();
     QProcess::startDetached(program, params);
+#endif
 }
 #endif
 

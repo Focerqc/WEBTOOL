@@ -1760,6 +1760,7 @@ QVariantList Utility::getNetworkAddresses()
 {
     QVariantList res;
 
+#if QT_CONFIG(networkinterface)
     for(QHostAddress a: QNetworkInterface::allAddresses()) {
         if(!a.isLoopback()) {
             if (a.protocol() == QAbstractSocket::IPv4Protocol) {
@@ -1767,6 +1768,7 @@ QVariantList Utility::getNetworkAddresses()
             }
         }
     }
+#endif
 
     return res;
 }

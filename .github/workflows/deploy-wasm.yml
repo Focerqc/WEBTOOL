@@ -1,0 +1,92 @@
+name: Build WASM and Deploy to Netlify
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main", "master" ]
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install System Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+
+      - name: Setup Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.7
+
+      - name: Cache Qt
+        id: cache-qt
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/Qt
+          key: qt-6.11.0-wasm-multithread-linux-v2
+
+      - name: Install Qt 6 WebAssembly & Host Tools
+        if: steps.cache-qt.outputs.cache-hit != 'true'
+        run: |
+          python3 -m pip install --upgrade aqtinstall
+          python3 -m aqt install-qt all_os wasm 6.11.0 wasm_multithread --outputdir /home/runner/Qt --autodesktop -m qt5compat qtgraphs qtquick3d qtshadertools qtquicktimeline qttasktree qtcharts qtimageformats
+          python3 -m aqt install-qt linux desktop 6.11.0 linux_gcc_64 --outputdir /home/runner/Qt -m qtshadertools qtquick3d qtquicktimeline qttasktree
+
+      - name: Set Qt Environment
+        run: |
+          chmod +x /home/runner/Qt/6.11.0/wasm_multithread/bin/* /home/runner/Qt/6.11.0/gcc_64/bin/* 2>/dev/null || true
+          echo "/home/runner/Qt/6.11.0/wasm_multithread/bin" >> $GITHUB_PATH
+          echo "Qt6_DIR=/home/runner/Qt/6.11.0/wasm_multithread/lib/cmake/Qt6" >> $GITHUB_ENV
+          echo "QT_ROOT_DIR=/home/runner/Qt/6.11.0" >> $GITHUB_ENV
+          echo "QT_HOST_PATH=/home/runner/Qt/6.11.0/gcc_64" >> $GITHUB_ENV
+
+      - name: Configure and Build WASM
+        run: |
+          mkdir -p build-wasm
+          cd build-wasm
+          /home/runner/Qt/6.11.0/wasm_multithread/bin/qmake ../vesc_tool.pro -config release "CONFIG += build_original exclude_fw"
+          make -j$(nproc)
+
+          # Inject the HUD, the Web Serial/BLE controls and the download proxy hook,
+          # and write index.html
+          python3 ../wasm/patch_wasm_html.py "$PWD"
+
+          WASM_FILE=$(ls vesc_tool_*.wasm | head -n1)
+          {
+            echo "/*"
+            echo "  Cross-Origin-Opener-Policy: same-origin"
+            echo "  Cross-Origin-Embedder-Policy: require-corp"
+            echo "/$WASM_FILE"
+            echo "  Content-Type: application/wasm"
+            echo "  Cache-Control: public, max-age=3600"
+            echo "/api/proxy"
+            echo "  Access-Control-Allow-Origin: *"
+            echo "  Access-Control-Allow-Methods: GET, HEAD, OPTIONS"
+            echo "  Access-Control-Allow-Headers: *"
+            echo "  Cross-Origin-Resource-Policy: cross-origin"
+          } > _headers
+
+          echo "/api/proxy /.netlify/functions/proxy 200" > _redirects
+
+          # Only the files that are served
+          mkdir -p ../site
+          cp index.html vesc_tool_*.html vesc_tool_*.js vesc_tool_*.wasm qtloader.js qtlogo.svg _headers _redirects ../site/
+          cp ../netlify.toml ../site/
+
+      - name: Setup Node.js for Netlify Deploy
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Deploy to Netlify
+        run: |
+          npx -y netlify-cli deploy --dir=./site --functions=./netlify/functions --prod --message="Deploy VESC Tool WASM"
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}

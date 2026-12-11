@@ -1,0 +1,2 @@
+// Web Serial replacement for QtSerialPort in the WebAssembly build
+#include "../qserialport_wasm.h"

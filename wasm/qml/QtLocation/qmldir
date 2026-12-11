@@ -1,0 +1,7 @@
+module QtLocation
+Map 6.0 Map.qml
+Plugin 6.0 Plugin.qml
+PluginParameter 6.0 PluginParameter.qml
+MapItemView 6.0 MapItemView.qml
+MapQuickItem 6.0 MapQuickItem.qml
+MapPolyline 6.0 MapPolyline.qml

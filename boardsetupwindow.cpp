@@ -5,6 +5,9 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QProcess>
+#ifdef Q_OS_WASM
+#include "wasm/wasmplatform.h"
+#endif
 #include <QStandardPaths>
 #include <QTextDocumentFragment>
 #include <cmath>
@@ -406,7 +409,9 @@ void BoardSetupWindow::on_stopButton_clicked()
 void BoardSetupWindow::on_toolButton_clicked()
 {
     saveSettings();
-#ifndef Q_OS_IOS
+#ifdef Q_OS_WASM
+    wasmRestartWithUi("desktop");
+#elif !defined(Q_OS_IOS)
     QString program = qApp->arguments()[0];
     qApp->quit();
     QProcess::startDetached(program, QStringList());

@@ -1,0 +1,19 @@
+<!--
+    Stand-ins for QtLocation and QtPositioning, which Qt does not build for
+    WebAssembly. They let the pages that show a map load in the browser; the map
+    itself shows a note instead. qrc:/qt/qml is in the default QML import path.
+-->
+<RCC>
+    <qresource prefix="/qt/qml">
+        <file>QtPositioning/qmldir</file>
+        <file>QtPositioning/QtPositioning.qml</file>
+        <file>QtPositioning/CoordinateAnimation.qml</file>
+        <file>QtLocation/qmldir</file>
+        <file>QtLocation/Map.qml</file>
+        <file>QtLocation/Plugin.qml</file>
+        <file>QtLocation/PluginParameter.qml</file>
+        <file>QtLocation/MapItemView.qml</file>
+        <file>QtLocation/MapQuickItem.qml</file>
+        <file>QtLocation/MapPolyline.qml</file>
+    </qresource>
+</RCC>

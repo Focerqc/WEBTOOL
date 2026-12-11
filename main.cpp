@@ -55,6 +55,10 @@
 #include "wintouchpad.h"
 #endif
 
+#ifdef Q_OS_WASM
+#include "wasm/wasmplatform.h"
+#endif
+
 #ifdef Q_OS_LINUX
 #include <signal.h>
 #include <systemcommandexecutor.h>
@@ -385,6 +389,10 @@ static void repairSettings(QSettings &set)
 
 int main(int argc, char *argv[])
 {
+#ifdef Q_OS_WASM
+    wasmPlatformInit();
+#endif
+
     // Settings
     QCoreApplication::setOrganizationName("VESC");
     QCoreApplication::setOrganizationDomain("vesc-project.com");
@@ -588,6 +596,11 @@ int main(int argc, char *argv[])
     bool qmlOtherScreen = false;
     bool useMobileUi = false;
     bool useBoardSetupWindow = false;
+#ifdef Q_OS_WASM
+    // In the browser the page chooses the UI, the mobile UI is the default
+    useMobileUi = wasmStartUi() == "mobile";
+    useBoardSetupWindow = wasmStartUi() == "board";
+#endif
     double qmlRot = 0.0;
     bool isTcpHub = false;
     QStringList pkgArgs;

@@ -1,0 +1,3 @@
+module QtPositioning
+singleton QtPositioning 6.0 QtPositioning.qml
+CoordinateAnimation 6.0 CoordinateAnimation.qml

@@ -51,6 +51,10 @@
 #include <QCanBus>
 #endif
 
+#ifdef Q_OS_WASM
+#include "wasm/wasm_serial_bridge.h"
+#endif
+
 #ifndef VT_INTRO_VERSION
 #define VT_INTRO_VERSION 1
 #endif
@@ -86,6 +90,10 @@ static QString writeQmlFile(const QString &dir, const QString &name, const QStri
 
 VescInterface::VescInterface(QObject *parent) : QObject(parent)
 {
+#ifdef Q_OS_WASM
+    wasmSerialBridgeSetVesc(this);
+#endif
+
     mMcConfig = new ConfigParams(this);
     mAppConfig = new ConfigParams(this);
     mInfoConfig = new ConfigParams(this);

@@ -49,7 +49,11 @@
 #include "virtualvesc.h"
 
 #ifdef HAS_BLUETOOTH
+#ifdef Q_OS_WASM
+#include "wasm/bleuart_wasm.h"
+#else
 #include "bleuart.h"
+#endif
 #else
 #include "bleuartdummy.h"
 #endif
