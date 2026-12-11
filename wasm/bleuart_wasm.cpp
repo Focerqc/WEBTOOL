@@ -2,6 +2,12 @@
 #include "webblebridge.h"
 #include <QDebug>
 #include <QMetaObject>
+#include <emscripten.h>
+
+// The device picker of the browser opens only from a tap or a click
+EM_JS(int, js_ble_has_activation, (), {
+    return (navigator.userActivation && !navigator.userActivation.isActive) ? 0 : 1;
+});
 
 BleUart::BleUart(QObject *parent)
     : QObject(parent)
@@ -29,8 +35,16 @@ void BleUart::startScan()
         return;
     }
 
-    qDebug() << "[BLE WASM] Requesting Bluetooth device via Web Bluetooth picker...";
     mDevs.clear();
+
+    // As the scan when the connect screen opens. The scan button opens the picker.
+    if (!js_ble_has_activation()) {
+        qDebug() << "[BLE WASM] Not started by a tap, the device picker needs one";
+        QMetaObject::invokeMethod(this, [this]() { emit scanDone(mDevs, true); }, Qt::QueuedConnection);
+        return;
+    }
+
+    qDebug() << "[BLE WASM] Requesting Bluetooth device via Web Bluetooth picker...";
     webble_request_device();
 }
 

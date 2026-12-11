@@ -56,3 +56,8 @@ QMAKE_LFLAGS += --profiling-funcs
 
 # Stand-ins for QtLocation and QtPositioning, which have no wasm build
 RESOURCES += $$PWD/qml/wasm_qml.qrc
+
+# File dialogs that open and save files on the device, see webfiledialog.h
+QT += gui-private
+SOURCES += $$PWD/webfiledialog.cpp
+HEADERS += $$PWD/webfiledialog.h

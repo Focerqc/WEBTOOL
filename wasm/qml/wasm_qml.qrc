@@ -15,5 +15,6 @@
         <file>QtLocation/MapItemView.qml</file>
         <file>QtLocation/MapQuickItem.qml</file>
         <file>QtLocation/MapPolyline.qml</file>
+        <file>QtLocation/MapLine.qml</file>
     </qresource>
 </RCC>
