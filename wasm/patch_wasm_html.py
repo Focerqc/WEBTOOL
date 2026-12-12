@@ -427,6 +427,46 @@ def patch_html(build_dir="build-wasm"):
         return hex.join(' ');
       }
 
+      // The last lines of the log are kept in localStorage as they are written, as on
+      // iOS a crash of the page leaves it blank. The next load shows them when the
+      // last session did not end normally.
+      const LOG_KEY = 'vt-log-current';
+      const LOG_PREV_KEY = 'vt-log-previous';
+      const LOG_MAX_LINES = 300;
+      let keptLines = [];
+      let previousLog = null;
+      try {
+        const prev = JSON.parse(localStorage.getItem(LOG_KEY) || 'null');
+        if (prev && !prev.clean && prev.lines && prev.lines.length > 0) {
+          previousLog = prev;
+          localStorage.setItem(LOG_PREV_KEY, JSON.stringify(prev));
+        }
+        localStorage.setItem(LOG_KEY, JSON.stringify({ started: new Date().toISOString(), clean: false, lines: [] }));
+      } catch (e) {}
+
+      function saveKeptLines(clean) {
+        try {
+          localStorage.setItem(LOG_KEY, JSON.stringify({ started: '', clean: clean, lines: keptLines }));
+        } catch (e) {}
+      }
+
+      function keepLogLine(line) {
+        keptLines.push(line);
+        if (keptLines.length > LOG_MAX_LINES) keptLines.splice(0, keptLines.length - LOG_MAX_LINES);
+        saveKeptLines(false);
+      }
+
+      // Closing or reloading the page normally
+      window.addEventListener('pagehide', function() { saveKeptLines(true); });
+
+      function showPreviousLog() {
+        if (!previousLog) return;
+        window.__logToScreen('--- The last session ended unexpectedly. Its last ' + previousLog.lines.length +
+                             ' log lines follow, Copy includes them ---', '#f97316');
+        previousLog.lines.forEach(function(l) { window.__logToScreen('[PREVIOUS] ' + l, '#fdba74'); });
+        window.__logToScreen('--- End of the log of the last session ---', '#f97316');
+      }
+
       window.__logToScreen = function(text, color) {
         if (!logContainer || isFilteredMessage(text)) return;
         const item = document.createElement('div');
@@ -462,6 +502,7 @@ def patch_html(build_dir="build-wasm"):
         }
 
         logContainer.appendChild(item);
+        if (!isSerial) keepLogLine(item.textContent);
         if (item.style.display !== 'none') {
           logContainer.scrollTop = logContainer.scrollHeight;
         }
@@ -915,6 +956,7 @@ def patch_html(build_dir="build-wasm"):
       }
 
       window.__logToScreen('Diagnostics & Web Serial overlay initialized.');
+      showPreviousLog();
     })();
     </script>
     """

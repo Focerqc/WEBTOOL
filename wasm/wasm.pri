@@ -1,7 +1,7 @@
 # WebAssembly (browser) build of VESC Tool.
 #
 # Build with the Qt for WebAssembly kit (multithreaded), for example:
-#   <Qt>/6.11.0/wasm_multithread/bin/qmake -config release "CONFIG += build_original exclude_fw"
+#   <Qt>/6.11.0/wasm_multithread/bin/qmake -config release CONFIG+=exclude_fw
 #   make -j8
 #
 # The browser has no serial port or Bluetooth stack that Qt can use, so the

@@ -27,7 +27,7 @@ With the Qt 6.11 `wasm_multithread` kit and the matching emsdk (4.0.7):
 
 ```sh
 mkdir build-wasm && cd build-wasm
-<Qt>/6.11.0/wasm_multithread/bin/qmake ../vesc_tool.pro -config release CONFIG+=build_original CONFIG+=exclude_fw
+<Qt>/6.11.0/wasm_multithread/bin/qmake ../vesc_tool.pro -config release CONFIG+=exclude_fw
 make -j8
 python3 ../wasm/patch_wasm_html.py "$PWD"
 python3 ../wasm/server.py -d "$PWD"

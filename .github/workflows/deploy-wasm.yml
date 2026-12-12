@@ -51,7 +51,7 @@ jobs:
         run: |
           mkdir -p build-wasm
           cd build-wasm
-          /home/runner/Qt/6.11.0/wasm_multithread/bin/qmake ../vesc_tool.pro -config release CONFIG+=build_original CONFIG+=exclude_fw
+          /home/runner/Qt/6.11.0/wasm_multithread/bin/qmake ../vesc_tool.pro -config release CONFIG+=exclude_fw
           make -j$(nproc)
 
           # Inject the HUD, the Web Serial/BLE controls and the download proxy hook,
