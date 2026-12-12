@@ -26,7 +26,9 @@ def patch_html(build_dir="build-wasm"):
     with open(html_src, "r", encoding="utf-8") as f:
         content = f.read()
 
-    # Clean any prior injected HUD and styles
+    # Clean any prior injected HUD and styles. The HUD starts with the stats panel and
+    # ends with its only script.
+    content = re.sub(r'\s*<!-- Floating Status / Telemetry Popover Tray -->.*?</script>', '', content, flags=re.DOTALL)
     content = re.sub(r'<!-- VESC Tool WASM Diagnostics Bottom Bar -->.*?window\.__logToScreen\(\'Diagnostics & Web Serial overlay initialized\.\'\);\s*\}\)\(\);\s*</script>', '', content, flags=re.DOTALL)
     content = re.sub(r'<div id="app-wrapper">\s*<div id="qt-container"[^>]*></div>\s*</div>', '<div id="screen"></div>', content)
     content = re.sub(r'<div id="qt-container"[^>]*></div>', '<div id="screen"></div>', content)
@@ -68,6 +70,43 @@ def patch_html(build_dir="build-wasm"):
     </script>"""
     content = re.sub(r'<script>\s*// VESC Tool WASM download proxy.*?</script>', '', content, flags=re.DOTALL)
     content = re.sub(r'(<head[^>]*>)', lambda m: m.group(1) + proxy_hook, content, count=1)
+
+    # Keep the wasm memory object, which the build does not put on Module, so the
+    # diagnostics can log its size. Growth from the main thread is logged at once.
+    memory_hook = """<script>
+    // VESC Tool WASM memory hook
+    (function() {
+      if (typeof WebAssembly === 'undefined' || !WebAssembly.Memory) return;
+      var Orig = WebAssembly.Memory;
+      WebAssembly.Memory = new Proxy(Orig, {
+        construct: function(target, args) {
+          var m = Reflect.construct(target, args);
+          if (!window.__wasmMemory) window.__wasmMemory = m;
+          return m;
+        }
+      });
+      var origGrow = Orig.prototype.grow;
+      Orig.prototype.grow = function(pages) {
+        var before = this.buffer.byteLength;
+        try {
+          var r = origGrow.call(this, pages);
+          if (window.__logToScreen) {
+            window.__logToScreen('[MEM] wasm memory grew from ' + Math.round(before / 1048576) + ' to ' +
+                                 Math.round(this.buffer.byteLength / 1048576) + ' MB', '#93c5fd');
+          }
+          return r;
+        } catch (e) {
+          if (window.__logToScreen) {
+            window.__logToScreen('[MEM] wasm memory could not grow from ' + Math.round(before / 1048576) +
+                                 ' MB by ' + Math.round(pages / 16) + ' MB: ' + e, '#f87171');
+          }
+          throw e;
+        }
+      };
+    })();
+    </script>"""
+    content = re.sub(r'<script>\s*// VESC Tool WASM memory hook.*?</script>', '', content, flags=re.DOTALL)
+    content = re.sub(r'(<head[^>]*>)', lambda m: m.group(1) + memory_hook, content, count=1)
 
     # 1. Clean Viewport Styling for Mobile (480px) and Desktop (100vw) - NO BORDERS, NO ROUNDED CORNERS
     viewport_css = """<style>
@@ -456,8 +495,10 @@ def patch_html(build_dir="build-wasm"):
         saveKeptLines(false);
       }
 
-      // Closing or reloading the page normally
-      window.addEventListener('pagehide', function() { saveKeptLines(true); });
+      // Closing or reloading the page normally. Not when the WebGL context was lost, as
+      // the page is then blank and reloading it is how the user gets out.
+      let glContextLost = false;
+      window.addEventListener('pagehide', function() { saveKeptLines(!glContextLost); });
 
       function showPreviousLog() {
         if (!previousLog) return;
@@ -954,6 +995,57 @@ def patch_html(build_dir="build-wasm"):
       if (cTarget) {
         cObserver.observe(cTarget, { childList: true, subtree: true });
       }
+
+      // 4. Clues for crashes that leave no error: wasm memory, BLE traffic, taps and
+      // a lost WebGL context. At most one [MON] line a second, as each line is
+      // written to localStorage, and one every 15 s when nothing changes.
+      (function startMonitor() {
+        function mb(b) { return Math.round(b / 1048576) + ' MB'; }
+        function memBytes() {
+          try { return window.__wasmMemory ? window.__wasmMemory.buffer.byteLength : 0; } catch (e) { return 0; }
+        }
+        let lastMem = 0, lastRx = 0, lastTx = 0, lastLine = 0;
+        setInterval(function() {
+          const parts = [];
+          const mem = memBytes();
+          if (mem !== lastMem) {
+            parts.push('wasm memory ' + mb(mem) + (lastMem ? ' (was ' + mb(lastMem) + ')' : ''));
+            lastMem = mem;
+          }
+          const b = window._webBleBridge;
+          if (b) {
+            const rx = b.bytesRx || 0, tx = b.bytesTx || 0;
+            if (rx !== lastRx || tx !== lastTx) {
+              parts.push('BLE rx +' + (rx - lastRx) + ' B, tx +' + (tx - lastTx) + ' B, ' +
+                         (b.writeQueue ? b.writeQueue.length : 0) + ' queued');
+              lastRx = rx;
+              lastTx = tx;
+            }
+          }
+          const now = Date.now();
+          if (parts.length === 0) {
+            if (now - lastLine < 15000) return;
+            parts.push('alive, wasm memory ' + mb(mem));
+          }
+          if (performance.memory) parts.push('JS heap ' + mb(performance.memory.usedJSHeapSize));
+          lastLine = now;
+          window.__logToScreen('[MON] ' + parts.join(', '), '#93c5fd');
+        }, 1000);
+
+        window.addEventListener('pointerdown', function(e) {
+          window.__logToScreen('[TAP] ' + e.pointerType + ' at ' + Math.round(e.clientX) + ',' + Math.round(e.clientY));
+        }, { capture: true, passive: true });
+        window.addEventListener('webglcontextlost', function() {
+          glContextLost = true;
+          window.__logToScreen('[GL] WebGL context lost, the page goes blank', '#f87171');
+        }, true);
+        window.addEventListener('webglcontextrestored', function() {
+          window.__logToScreen('[GL] WebGL context restored', '#4ade80');
+        }, true);
+        document.addEventListener('visibilitychange', function() {
+          window.__logToScreen('[PAGE] ' + document.visibilityState);
+        });
+      })();
 
       window.__logToScreen('Diagnostics & Web Serial overlay initialized.');
       showPreviousLog();
